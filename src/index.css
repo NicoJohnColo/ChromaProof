@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-studio-theme="dark"], [data-studio-theme="dark"] *));
+
+@theme {
+  --font-display: "Nunito", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Nunito Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/*
+ * ChromaProof Studio Chrome Tokens (--cp-*)
+ * Strictly isolated from user preview tokens (--pv-*) so test palettes
+ * never bias or break the surrounding tool interface.
+ */
+:root {
+  color-scheme: light;
+  --cp-bg: #fafafa;
+  --cp-surface: #ffffff;
+  --cp-surface-subtle: #f4f4f5;
+  --cp-border: #e4e4e7;
+  --cp-text: #09090b;
+  --cp-muted: #52525b;
+  --cp-primary: #4f46e5;
+  --cp-on-primary: #ffffff;
+  --cp-grid-dot: rgba(9, 9, 11, 0.08);
+}
+
+[data-studio-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #09090b;
+  --cp-surface: #18181b;
+  --cp-surface-subtle: #111113;
+  --cp-border: #27272a;
+  --cp-text: #fafafa;
+  --cp-muted: #a1a1aa;
+  --cp-primary: #818cf8;
+  --cp-on-primary: #09090b;
+  --cp-grid-dot: rgba(250, 250, 250, 0.08);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--cp-bg);
+    color: var(--cp-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.cp-canvas-grid {
+  background-image: radial-gradient(var(--cp-grid-dot) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.cp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  outline: none;
+}
+
+.cp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #09090b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.cp-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.cp-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #09090b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
