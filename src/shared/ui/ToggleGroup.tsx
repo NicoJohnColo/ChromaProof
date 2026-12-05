@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 export interface ToggleOption<T extends string> {
   value: T;
   label: ReactNode;
+  /** Accessible name & native tooltip (required for icon-only options). */
+  title?: string;
 }
 
 export interface ToggleGroupProps<T extends string> {
@@ -10,6 +12,7 @@ export interface ToggleGroupProps<T extends string> {
   options: readonly ToggleOption<T>[];
   onChange: (value: T) => void;
   ariaLabel: string;
+  fullWidth?: boolean;
 }
 
 export function ToggleGroup<T extends string>({
@@ -17,12 +20,15 @@ export function ToggleGroup<T extends string>({
   options,
   onChange,
   ariaLabel,
+  fullWidth = false,
 }: ToggleGroupProps<T>) {
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex items-center rounded-lg border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] p-0.5"
+      className={`items-center rounded-lg border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] p-0.5 ${
+        fullWidth ? 'flex w-full' : 'inline-flex'
+      }`}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -30,9 +36,13 @@ export function ToggleGroup<T extends string>({
           <button
             key={option.value}
             type="button"
+            title={option.title}
+            aria-label={option.title}
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+            className={`inline-flex h-7 items-center justify-center gap-1 rounded-md px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+              fullWidth ? 'flex-1' : ''
+            } ${
               active
                 ? 'bg-[var(--cp-surface)] text-[var(--cp-text)] shadow-xs'
                 : 'text-[var(--cp-muted)] hover:text-[var(--cp-text)]'

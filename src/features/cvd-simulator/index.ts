@@ -1,1 +1,1 @@
-export { CvdSimulatorBar } from './components/CvdSimulatorBar';
+export { CvdMenu } from './components/CvdMenu';

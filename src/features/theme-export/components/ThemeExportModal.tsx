@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Link2, X } from 'lucide-react';
 import { encodeThemeShareHash, useThemeStore } from '@/shared/theme';
-import { Button, ToggleGroup } from '@/shared/ui';
+import { Button, ToggleGroup, showToast } from '@/shared/ui';
 import { formatThemeExport, type ExportFormat } from '../utils/formatThemeExport';
 
 export function ThemeExportModal() {
@@ -44,10 +44,11 @@ export function ThemeExportModal() {
     try {
       await navigator.clipboard.writeText(code);
       setCopiedCode(true);
+      showToast('Copied tokens to clipboard', 'success');
       if (codeTimerRef.current !== null) window.clearTimeout(codeTimerRef.current);
       codeTimerRef.current = window.setTimeout(() => setCopiedCode(false), 1600);
     } catch {
-      // Clipboard API may be unavailable in restricted contexts
+      showToast('Clipboard access blocked', 'error');
     }
   };
 
@@ -57,10 +58,11 @@ export function ThemeExportModal() {
       window.history.replaceState(null, '', hash);
       await navigator.clipboard.writeText(window.location.href);
       setCopiedUrl(true);
+      showToast('Share link copied', 'success');
       if (urlTimerRef.current !== null) window.clearTimeout(urlTimerRef.current);
       urlTimerRef.current = window.setTimeout(() => setCopiedUrl(false), 1600);
     } catch {
-      // Clipboard API may be unavailable in restricted contexts
+      showToast('Clipboard access blocked', 'error');
     }
   };
 

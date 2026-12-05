@@ -1,1 +1,2 @@
-export { ContrastAuditPanel } from './components/ContrastAuditPanel';
+export { AuditDrawer } from './components/AuditDrawer';
+export { AuditScorePill } from './components/AuditScorePill';

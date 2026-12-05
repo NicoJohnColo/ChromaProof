@@ -12,6 +12,7 @@ import {
   type ThemeMode,
   type ThemeModeTokens,
 } from '@/shared/theme';
+import { showToast } from '@/shared/ui';
 import { buildPreviewCssVars } from '../utils/buildPreviewCssVars';
 
 export interface MiniUiTemplateProps {
@@ -30,7 +31,7 @@ export function MiniUiTemplate({
   const [workspaceName, setWorkspaceName] = useState('acme-design-tokens');
   const gamutTarget = useThemeStore((s) => s.gamutTarget);
   const setToken = useThemeStore((s) => s.setToken);
-  const selectRole = useThemeStore((s) => s.selectRole);
+  const editToken = useThemeStore((s) => s.editToken);
   const setEditingMode = useThemeStore((s) => s.setEditingMode);
 
   const cssVars = buildPreviewCssVars(tokens, cvdMode);
@@ -59,6 +60,7 @@ export function MiniUiTemplate({
           );
     setEditingMode(mode);
     setToken(mode, check.fgRole, fix.hex);
+    showToast(`Fixed ${check.label.toLowerCase()}`, 'success');
   };
 
   return (
@@ -102,10 +104,7 @@ export function MiniUiTemplate({
             {auditOverlay && (
               <InlineAuditPill
                 check={checkById.get('text-on-surface')}
-                onSelect={() => {
-                  setEditingMode(mode);
-                  selectRole('text');
-                }}
+                onSelect={() => editToken(mode, 'text')}
                 onFix={() => quickFix(checkById.get('text-on-surface'))}
               />
             )}
@@ -123,10 +122,7 @@ export function MiniUiTemplate({
               {auditOverlay && (
                 <InlineAuditPill
                   check={checkById.get('muted-on-surface')}
-                  onSelect={() => {
-                    setEditingMode(mode);
-                    selectRole('muted');
-                  }}
+                  onSelect={() => editToken(mode, 'muted')}
                   onFix={() => quickFix(checkById.get('muted-on-surface'))}
                 />
               )}
@@ -147,20 +143,14 @@ export function MiniUiTemplate({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setEditingMode(mode);
-                  selectRole('primary');
-                }}
+                onClick={() => editToken(mode, 'primary')}
                 className="rounded-lg bg-[var(--pv-primary)] px-3.5 py-1.5 text-xs font-semibold text-[var(--pv-on-primary)] transition-opacity hover:opacity-90 cursor-pointer"
               >
                 Deploy Theme
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingMode(mode);
-                  selectRole('border');
-                }}
+                onClick={() => editToken(mode, 'border')}
                 className="rounded-lg border border-[var(--pv-border)] bg-[var(--pv-surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--pv-text)] cursor-pointer"
               >
                 Preview Diff
@@ -169,10 +159,7 @@ export function MiniUiTemplate({
             {auditOverlay && (
               <InlineAuditPill
                 check={checkById.get('onPrimary-on-primary')}
-                onSelect={() => {
-                  setEditingMode(mode);
-                  selectRole('onPrimary');
-                }}
+                onSelect={() => editToken(mode, 'onPrimary')}
                 onFix={() => quickFix(checkById.get('onPrimary-on-primary'))}
               />
             )}

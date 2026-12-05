@@ -1,1 +1,1 @@
-export { ImageExtractPanel } from './components/ImageExtractPanel';
+export { ImageExtractTrigger } from './components/ImageExtractTrigger';

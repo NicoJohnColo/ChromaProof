@@ -1,30 +1,48 @@
 import { useEffect } from 'react';
 import {
   Code2,
+  Columns2,
+  Contrast,
   Moon,
-  Palette,
   Redo2,
-  ScanEye,
   Sun,
   Undo2,
 } from 'lucide-react';
-import { ColorEditorPanel } from '@/features/color-editor';
-import { ContrastAuditPanel } from '@/features/contrast-audit';
-import { CvdSimulatorBar } from '@/features/cvd-simulator';
-import { ImageExtractPanel } from '@/features/image-extract';
+import { TokenRail } from '@/features/color-editor';
+import { AuditDrawer, AuditScorePill } from '@/features/contrast-audit';
+import { CvdMenu } from '@/features/cvd-simulator';
+import { ImageExtractTrigger } from '@/features/image-extract';
 import { LivePreviewCanvas } from '@/features/live-preview';
 import { ThemeExportModal } from '@/features/theme-export';
 import { useThemeStore, type PreviewViewMode } from '@/shared/theme';
-import { Button, ToggleGroup } from '@/shared/ui';
+import {
+  Button,
+  Toaster,
+  ToggleGroup,
+  Tooltip,
+  showToast,
+  type ToggleOption,
+} from '@/shared/ui';
 
-const PREVIEW_MODES: ReadonlyArray<{ value: PreviewViewMode; label: string }> = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'split', label: 'Split' },
+const PREVIEW_MODE_OPTIONS: readonly ToggleOption<PreviewViewMode>[] = [
+  { value: 'light', label: <Sun className="h-3.5 w-3.5" />, title: 'Light preview (D)' },
+  { value: 'dark', label: <Moon className="h-3.5 w-3.5" />, title: 'Dark preview (D)' },
+  { value: 'split', label: <Columns2 className="h-3.5 w-3.5" />, title: 'Split view (S)' },
 ];
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable
+  );
+}
 
 export function StudioShell() {
   const previewMode = useThemeStore((s) => s.previewMode);
+  const editingMode = useThemeStore((s) => s.editingMode);
   const studioDark = useThemeStore((s) => s.studioDark);
   const auditOverlay = useThemeStore((s) => s.auditOverlay);
   const canUndo = useThemeStore((s) => s.past.length > 0);
@@ -38,131 +56,140 @@ export function StudioShell() {
   const redo = useThemeStore((s) => s.redo);
 
   useEffect(() => {
-    document.documentElement.setAttribute(
-      'data-studio-theme',
-      studioDark ? 'dark' : 'light',
-    );
+    document.documentElement.setAttribute('data-studio-theme', studioDark ? 'dark' : 'light');
   }, [studioDark]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey)) return;
-      if (event.key.toLowerCase() !== 'z') return;
+      if (isTypingTarget(event.target)) return;
 
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (event.metaKey || event.ctrlKey) {
+        if (event.key.toLowerCase() === 'z') {
+          event.preventDefault();
+          if (event.shiftKey) redo();
+          else undo();
+        }
         return;
       }
 
-      event.preventDefault();
-      if (event.shiftKey) {
-        redo();
-      } else {
-        undo();
+      if (event.altKey) return;
+      const key = event.key.toLowerCase();
+
+      if (key === 'd') {
+        event.preventDefault();
+        setPreviewMode(previewMode === 'dark' ? 'light' : 'dark');
+      } else if (key === 's') {
+        event.preventDefault();
+        setPreviewMode(previewMode === 'split' ? editingMode : 'split');
+      } else if (key === 'x') {
+        event.preventDefault();
+        toggleAuditOverlay();
+        showToast(auditOverlay ? 'X-Ray pins hidden' : 'X-Ray pins visible');
+      } else if (key === 'e') {
+        event.preventDefault();
+        setExportModalOpen(true);
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo]);
+  }, [
+    undo,
+    redo,
+    previewMode,
+    editingMode,
+    auditOverlay,
+    setPreviewMode,
+    toggleAuditOverlay,
+    setExportModalOpen,
+  ]);
 
   return (
-    <div className="min-h-screen bg-[var(--cp-bg)] text-[var(--cp-text)]">
-      {/* Studio Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--cp-primary)] text-[var(--cp-on-primary)]">
-              <Palette className="h-4 w-4" />
-            </span>
-            <div>
-              <h1 className="font-display text-base font-extrabold leading-tight tracking-tight">
-                ChromaProof
-              </h1>
-              <p className="text-[11px] text-[var(--cp-muted)]">
-                OKLCH Live Theme & Contrast Studio
-              </p>
-            </div>
-          </div>
+    <div className="flex min-h-screen flex-col bg-[var(--cp-bg)] text-[var(--cp-text)] lg:h-screen lg:overflow-hidden">
+      {/* Minimal 56px Top Bar */}
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 px-4 backdrop-blur-xs">
+        {/* Wordmark placeholder — custom logo goes here later */}
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] text-[11px] font-bold text-[var(--cp-text)]"
+          >
+            ◆
+          </span>
+          <span className="font-display text-sm font-extrabold tracking-tight">
+            ChromaProof
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <ToggleGroup
-              ariaLabel="Preview layout mode"
-              value={previewMode}
-              options={PREVIEW_MODES}
-              onChange={setPreviewMode}
-            />
+        <div className="flex items-center gap-2">
+          <ToggleGroup
+            ariaLabel="Preview mode"
+            value={previewMode}
+            options={PREVIEW_MODE_OPTIONS}
+            onChange={setPreviewMode}
+          />
 
-            <Button
-              variant={auditOverlay ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={toggleAuditOverlay}
-              title="Toggle inline contrast badges on preview"
-            >
-              <ScanEye className="h-3.5 w-3.5" />
-              X-Ray
-            </Button>
+          <CvdMenu />
+          <AuditScorePill />
 
-            <div className="flex items-center gap-1">
+          <div className="hidden items-center gap-1 sm:flex">
+            <Tooltip label="Undo" shortcut="⌘Z">
               <Button
-                variant="secondary"
-                size="sm"
+                variant="ghost"
+                size="icon"
                 onClick={undo}
                 disabled={!canUndo}
                 aria-label="Undo color change"
-                title="Undo (Ctrl+Z)"
               >
                 <Undo2 className="h-3.5 w-3.5" />
               </Button>
+            </Tooltip>
+            <Tooltip label="Redo" shortcut="⌘⇧Z">
               <Button
-                variant="secondary"
-                size="sm"
+                variant="ghost"
+                size="icon"
                 onClick={redo}
                 disabled={!canRedo}
                 aria-label="Redo color change"
-                title="Redo (Ctrl+Shift+Z)"
               >
                 <Redo2 className="h-3.5 w-3.5" />
               </Button>
-            </div>
+            </Tooltip>
+            <Tooltip label="Studio backdrop">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleStudioDark}
+                aria-label="Toggle neutral studio backdrop"
+              >
+                <Contrast className="h-3.5 w-3.5" />
+              </Button>
+            </Tooltip>
+          </div>
 
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={toggleStudioDark}
-              aria-label="Toggle studio neutral backdrop"
-              title="Switch ChromaProof studio backdrop (Light / Dark neutral)"
-            >
-              {studioDark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </Button>
-
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setExportModalOpen(true)}
-            >
+          <Tooltip label="Export tokens" shortcut="E" align="end">
+            <Button variant="primary" size="sm" onClick={() => setExportModalOpen(true)}>
               <Code2 className="h-3.5 w-3.5" />
               Export
             </Button>
-          </div>
+          </Tooltip>
         </div>
       </header>
 
-      {/* Main Studio Workspace */}
-      <main className="mx-auto grid max-w-[1440px] grid-cols-1 gap-4 p-4 lg:grid-cols-[340px_1fr]">
-        <aside className="space-y-3">
-          <ColorEditorPanel />
-          <ImageExtractPanel />
-        </aside>
+      {/* 2-Column Studio Body: Slim Token Rail + Artboard Preview Stage */}
+      <div className="flex min-h-0 flex-1">
+        <TokenRail bottomSlot={<ImageExtractTrigger />} />
 
-        <section className="space-y-4">
-          <CvdSimulatorBar />
-          <LivePreviewCanvas />
-          <ContrastAuditPanel />
-        </section>
-      </main>
+        <main className="cp-canvas-grid flex-1 overflow-auto p-4 pb-24 lg:flex lg:flex-col lg:p-8 lg:pb-8">
+          <div className="my-auto w-full">
+            <LivePreviewCanvas />
+          </div>
+        </main>
+      </div>
 
+      <AuditDrawer />
       <ThemeExportModal />
+      <Toaster />
     </div>
   );
 }
