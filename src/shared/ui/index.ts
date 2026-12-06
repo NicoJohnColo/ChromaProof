@@ -2,6 +2,8 @@ export { Badge } from './Badge';
 export type { BadgeProps } from './Badge';
 export { Button } from './Button';
 export type { ButtonProps } from './Button';
+export { ChromaLogo } from './ChromaLogo';
+export type { ChromaLogoProps } from './ChromaLogo';
 export { Drawer } from './Drawer';
 export type { DrawerProps } from './Drawer';
 export { Dropdown } from './Dropdown';

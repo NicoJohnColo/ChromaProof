@@ -5,8 +5,9 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
 } from 'react';
-import { ImagePlus, Upload } from 'lucide-react';
+import { ImagePlus, Upload, WandSparkles } from 'lucide-react';
 import {
+  mapExtractedSwatchesToTheme,
   THEME_ROLE_META,
   useThemeStore,
   type ThemeRole,
@@ -24,8 +25,10 @@ export function ImageExtractTrigger() {
 
   const selectedRole = useThemeStore((s) => s.selectedRole);
   const editingMode = useThemeStore((s) => s.editingMode);
+  const gamutTarget = useThemeStore((s) => s.gamutTarget);
   const selectRole = useThemeStore((s) => s.selectRole);
   const setToken = useThemeStore((s) => s.setToken);
+  const replaceTokens = useThemeStore((s) => s.replaceTokens);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -59,13 +62,22 @@ export function ImageExtractTrigger() {
     if (file) void processFile(file);
   };
 
+  const handleAutoMapTheme = () => {
+    if (swatches.length === 0) return;
+    const theme = mapExtractedSwatchesToTheme(swatches, gamutTarget);
+    replaceTokens(theme);
+    setOpen(false);
+    showToast('Built accessible Light & Dark theme from image', 'success');
+  };
+
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
+        title="Extract colors from an image"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--cp-border)] px-2.5 text-xs font-semibold text-[var(--cp-muted)] transition-colors hover:border-[var(--cp-primary)]/50 hover:text-[var(--cp-text)] cursor-pointer"
+        className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--cp-border)] px-2 text-xs font-semibold text-[var(--cp-muted)] transition-colors hover:border-[var(--cp-primary)]/50 hover:text-[var(--cp-text)] cursor-pointer"
       >
         <ImagePlus className="h-3.5 w-3.5" />
         <span className="hidden lg:inline">From image</span>
@@ -123,20 +135,26 @@ export function ImageExtractTrigger() {
           {error && <p className="text-[11px] text-rose-500">{error}</p>}
 
           {swatches.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {swatches.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  title={`Apply ${hex} to ${activeLabel}`}
-                  onClick={() => {
-                    setToken(editingMode, selectedRole, hex);
-                    showToast(`Applied ${hex} to ${activeLabel}`, 'success');
-                  }}
-                  className="h-7 w-7 rounded-lg border border-black/15 transition-transform hover:scale-110 cursor-pointer"
-                  style={{ backgroundColor: hex }}
-                />
-              ))}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-2">
+                {swatches.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    title={`Apply ${hex} to ${activeLabel}`}
+                    onClick={() => {
+                      setToken(editingMode, selectedRole, hex);
+                      showToast(`Applied ${hex} to ${activeLabel}`, 'success');
+                    }}
+                    className="h-7 w-7 rounded-lg border border-black/15 transition-transform hover:scale-110 cursor-pointer"
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
+              </div>
+              <Button variant="primary" size="sm" className="w-full" onClick={handleAutoMapTheme}>
+                <WandSparkles className="h-3.5 w-3.5" />
+                Build accessible theme
+              </Button>
             </div>
           ) : (
             <button

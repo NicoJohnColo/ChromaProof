@@ -1,10 +1,12 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
+  compositeOver,
   formatOklch,
   hexToOklch,
   isFullHex,
   isInGamut,
   isValidHex,
+  measureContrast,
   normalizeHex,
   oklchToHex,
   type GamutTarget,
@@ -12,17 +14,46 @@ import {
 } from '@/shared/color';
 import { Badge } from '@/shared/ui';
 
+export interface SafeZoneTarget {
+  againstHex: string;
+  targetRatio: number;
+  isTinted?: boolean;
+  surfaceHex?: string;
+}
+
 export interface OklchSlidersProps {
   hex: string;
   gamutTarget: GamutTarget;
+  safeZone?: SafeZoneTarget;
   onChange: (nextHex: string) => void;
+  onBatchStart?: () => void;
+  onBatchEnd?: () => void;
 }
+
+const SAFE_ZONE_SAMPLES = 28;
+const RANGE_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 function buildLinearGradient(stops: string[]): string {
   return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
-export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) {
+export function OklchSliders({
+  hex,
+  gamutTarget,
+  safeZone,
+  onChange,
+  onBatchStart,
+  onBatchEnd,
+}: OklchSlidersProps) {
   const [hexDraftState, setHexDraftState] = useState<{
     sourceHex: string;
     value: string;
@@ -31,6 +62,39 @@ export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) 
     sourceHex: string;
     h: number;
   } | null>(null);
+
+  const batchActiveRef = useRef(false);
+  const endBatchRef = useRef<() => void>(() => {});
+
+  const finishBatch = () => {
+    if (!batchActiveRef.current) return;
+    batchActiveRef.current = false;
+    onBatchEnd?.();
+  };
+
+  useEffect(() => {
+    endBatchRef.current = finishBatch;
+  });
+
+  useEffect(() => {
+    return () => {
+      endBatchRef.current();
+    };
+  }, []);
+
+  const beginBatch = () => {
+    if (batchActiveRef.current) return;
+    batchActiveRef.current = true;
+    onBatchStart?.();
+
+    const handleGlobalEnd = () => {
+      window.removeEventListener('pointerup', handleGlobalEnd);
+      window.removeEventListener('pointercancel', handleGlobalEnd);
+      endBatchRef.current();
+    };
+    window.addEventListener('pointerup', handleGlobalEnd, { once: true });
+    window.addEventListener('pointercancel', handleGlobalEnd, { once: true });
+  };
 
   const parsed = hexToOklch(hex);
   const oklch: OklchColor = {
@@ -62,6 +126,24 @@ export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) 
       hue: buildLinearGradient(hStops),
     };
   }, [oklch.l, oklch.c, oklch.h, gamutTarget]);
+
+  const safeZoneTiers = useMemo(() => {
+    if (!safeZone) return null;
+    const tiers: Array<'fail' | 'aa' | 'aaa'> = [];
+    for (let i = 0; i < SAFE_ZONE_SAMPLES; i += 1) {
+      const l = i / (SAFE_ZONE_SAMPLES - 1);
+      const sampleHex = oklchToHex({ l, c: oklch.c, h: oklch.h }, gamutTarget);
+      const bgHex =
+        safeZone.isTinted && safeZone.surfaceHex
+          ? compositeOver(sampleHex, safeZone.surfaceHex, 0.12)
+          : safeZone.againstHex;
+      const ratio = measureContrast(sampleHex, bgHex).ratio;
+      if (ratio >= 7) tiers.push('aaa');
+      else if (ratio >= safeZone.targetRatio) tiers.push('aa');
+      else tiers.push('fail');
+    }
+    return tiers;
+  }, [safeZone, oklch.c, oklch.h, gamutTarget]);
 
   const updateChannel = (patch: Partial<OklchColor>) => {
     const next: OklchColor = { ...oklch, ...patch };
@@ -109,7 +191,7 @@ export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) 
       <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] p-2">
         <div className="flex items-center gap-2">
           <span
-            className="h-7 w-7 rounded-md border border-black/15 shadow-2xs shrink-0"
+            className="h-7 w-7 shrink-0 rounded-md border border-black/15 shadow-2xs"
             style={{ backgroundColor: hex }}
           />
           <input
@@ -132,17 +214,41 @@ export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) 
       </p>
 
       <div className="space-y-3">
-        <SliderRow
-          id="oklch-l"
-          label="Lightness (L)"
-          valueText={`${(oklch.l * 100).toFixed(1)}%`}
-          min={0}
-          max={1}
-          step={0.005}
-          value={oklch.l}
-          gradient={gradients.lightness}
-          onChange={(l) => updateChannel({ l })}
-        />
+        <div>
+          <SliderRow
+            id="oklch-l"
+            label="Lightness (L)"
+            valueText={`${(oklch.l * 100).toFixed(1)}%`}
+            min={0}
+            max={1}
+            step={0.005}
+            value={oklch.l}
+            gradient={gradients.lightness}
+            onChange={(l) => updateChannel({ l })}
+            onStart={beginBatch}
+            onEnd={finishBatch}
+          />
+          {safeZoneTiers && (
+            <div
+              aria-hidden="true"
+              title="Green marks lightness values that pass target contrast"
+              className="mt-1.5 flex h-1 overflow-hidden rounded-full bg-[var(--cp-border)]/50"
+            >
+              {safeZoneTiers.map((tier, idx) => (
+                <span
+                  key={idx}
+                  className={`flex-1 ${
+                    tier === 'aaa'
+                      ? 'bg-emerald-500'
+                      : tier === 'aa'
+                        ? 'bg-emerald-500/60'
+                        : 'bg-transparent'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
         <SliderRow
           id="oklch-c"
           label="Chroma (C)"
@@ -153,6 +259,8 @@ export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) 
           value={oklch.c}
           gradient={gradients.chroma}
           onChange={(c) => updateChannel({ c })}
+          onStart={beginBatch}
+          onEnd={finishBatch}
         />
         <SliderRow
           id="oklch-h"
@@ -164,6 +272,8 @@ export function OklchSliders({ hex, gamutTarget, onChange }: OklchSlidersProps) 
           value={oklch.h}
           gradient={gradients.hue}
           onChange={(h) => updateChannel({ h })}
+          onStart={beginBatch}
+          onEnd={finishBatch}
         />
       </div>
     </div>
@@ -180,6 +290,8 @@ interface SliderRowProps {
   value: number;
   gradient: string;
   onChange: (value: number) => void;
+  onStart: () => void;
+  onEnd: () => void;
 }
 
 function SliderRow({
@@ -192,6 +304,8 @@ function SliderRow({
   value,
   gradient,
   onChange,
+  onStart,
+  onEnd,
 }: SliderRowProps) {
   return (
     <label htmlFor={id} className="block space-y-1.5">
@@ -207,6 +321,12 @@ function SliderRow({
         step={step}
         value={value}
         style={{ background: gradient }}
+        onPointerDown={onStart}
+        onKeyDown={(e) => {
+          if (RANGE_KEYS.has(e.key)) onStart();
+        }}
+        onKeyUp={onEnd}
+        onBlur={onEnd}
         onChange={(e) => onChange(Number(e.target.value))}
         className="cp-slider w-full cursor-pointer"
       />

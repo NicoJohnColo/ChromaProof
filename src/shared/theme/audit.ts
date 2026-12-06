@@ -67,6 +67,69 @@ export function auditThemeMode(
   };
 }
 
+export interface RoleContrastContext {
+  pairLabel: string;
+  /** Hex of the paired color (usually background; or text when editing bg/surface). */
+  againstHex: string;
+  targetRatio: number;
+  kind: 'text' | 'non-text' | 'tinted-badge' | 'backdrop';
+  result: ContrastResult;
+  passes: boolean;
+}
+
+/**
+ * Returns the primary accessibility check context for a single token role so the
+ * inline OKLCH editor can show live pass/fail contrast and a safe lightness bar.
+ */
+export function getRoleContrastContext(
+  role: ThemeRole,
+  tokens: ThemeModeTokens,
+): RoleContrastContext {
+  const tint = (r: ThemeRole) => compositeOver(tokens[r], tokens.surface, BADGE_TINT_ALPHA);
+
+  switch (role) {
+    case 'bg':
+      return makeContext('vs Text', tokens.text, tokens.bg, 4.5, 'backdrop', true);
+    case 'surface':
+      return makeContext('vs Text', tokens.text, tokens.surface, 4.5, 'backdrop', true);
+    case 'border':
+      return makeContext('vs Surface', tokens.border, tokens.surface, 3.0, 'non-text', false);
+    case 'text':
+      return makeContext('vs Surface', tokens.text, tokens.surface, 4.5, 'text', false);
+    case 'muted':
+      return makeContext('vs Surface', tokens.muted, tokens.surface, 4.5, 'text', false);
+    case 'primary':
+      return makeContext('vs Surface', tokens.primary, tokens.surface, 3.0, 'non-text', false);
+    case 'onPrimary':
+      return makeContext('vs Primary', tokens.onPrimary, tokens.primary, 4.5, 'text', false);
+    case 'success':
+      return makeContext('on 12% Tint', tokens.success, tint('success'), 4.5, 'tinted-badge', false);
+    case 'warning':
+      return makeContext('on 12% Tint', tokens.warning, tint('warning'), 4.5, 'tinted-badge', false);
+    case 'danger':
+      return makeContext('on 12% Tint', tokens.danger, tint('danger'), 4.5, 'tinted-badge', false);
+  }
+}
+
+function makeContext(
+  pairLabel: string,
+  fgHex: string,
+  bgHex: string,
+  targetRatio: number,
+  kind: RoleContrastContext['kind'],
+  isBackdrop: boolean,
+): RoleContrastContext {
+  const result = measureContrast(fgHex, bgHex);
+  return {
+    pairLabel,
+    againstHex: isBackdrop ? fgHex : bgHex,
+    targetRatio,
+    kind,
+    result,
+    passes: result.ratio >= targetRatio,
+  };
+}
+
 function buildCheck(
   id: string,
   label: string,

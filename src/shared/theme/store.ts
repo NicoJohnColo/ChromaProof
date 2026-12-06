@@ -5,13 +5,16 @@ import { PREVIEW_ZOOM_MAX, PREVIEW_ZOOM_MIN, PREVIEW_ZOOM_STEP } from './types';
 import type {
   PreviewScreen,
   PreviewViewMode,
+  PreviewViewport,
   ThemeMode,
   ThemeModeTokens,
+  ThemePreset,
   ThemeRole,
   ThemeTokens,
 } from './types';
 
 const STORAGE_KEY = 'chromaproof:v1:tokens';
+const SAVED_THEMES_KEY = 'chromaproof:v1:saved-themes';
 const SHARE_PREFIX = '#theme=';
 const MAX_HISTORY = 30;
 
@@ -58,13 +61,45 @@ function loadInitialTokens(): ThemeTokens {
   return cloneTokens(DEFAULT_PRESET.tokens);
 }
 
-function findMatchingPresetId(tokens: ThemeTokens): string | null {
-  const matches = (a: ThemeModeTokens, b: ThemeModeTokens) =>
-    (Object.keys(a) as ThemeRole[]).every((role) => a[role] === b[role]);
+function tokensEqual(a: ThemeModeTokens, b: ThemeModeTokens): boolean {
+  return (Object.keys(a) as ThemeRole[]).every((role) => a[role] === b[role]);
+}
+
+function loadSavedThemes(): ThemePreset[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(SAVED_THEMES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ThemePreset =>
+        Boolean(item && typeof item.id === 'string' && typeof item.name === 'string' && item.tokens?.light && item.tokens?.dark),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedThemes(themes: ThemePreset[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SAVED_THEMES_KEY, JSON.stringify(themes));
+  } catch {
+    // Storage may be unavailable
+  }
+}
+
+function findMatchingPresetId(
+  tokens: ThemeTokens,
+  savedThemes: readonly ThemePreset[] = [],
+): string | null {
+  const all = [...THEME_PRESETS, ...savedThemes];
   return (
-    THEME_PRESETS.find(
+    all.find(
       (preset) =>
-        matches(preset.tokens.light, tokens.light) && matches(preset.tokens.dark, tokens.dark),
+        tokensEqual(preset.tokens.light, tokens.light) &&
+        tokensEqual(preset.tokens.dark, tokens.dark),
     )?.id ?? null
   );
 }
@@ -83,10 +118,13 @@ function persistTokens(tokens: ThemeTokens): void {
 
 export interface ThemeStoreState {
   tokens: ThemeTokens;
+  savedThemes: ThemePreset[];
+  importBaseline: ThemeTokens | null;
   activePresetId: string | null;
   selectedRole: ThemeRole;
   editingMode: ThemeMode;
   previewMode: PreviewViewMode;
+  previewViewport: PreviewViewport;
   activeScreen: PreviewScreen;
   previewZoom: number;
   previewViewResetTick: number;
@@ -99,17 +137,24 @@ export interface ThemeStoreState {
   tokenEditorOpen: boolean;
   past: ThemeTokens[];
   future: ThemeTokens[];
+  batchOrigin: ThemeTokens | null;
 
   setToken: (mode: ThemeMode, role: ThemeRole, hex: string) => void;
+  beginTokenBatch: () => void;
+  endTokenBatch: () => void;
   replaceModeTokens: (mode: ThemeMode, next: ThemeModeTokens) => void;
   replaceTokens: (next: ThemeTokens) => void;
   applyPreset: (presetId: string) => void;
+  saveCurrentTheme: (name: string) => void;
+  deleteSavedTheme: (id: string) => void;
+  setImportBaseline: (baseline: ThemeTokens | null) => void;
   selectRole: (role: ThemeRole) => void;
   /** Selects a role in a mode and opens the token editor popover. */
   editToken: (mode: ThemeMode, role: ThemeRole) => void;
   setTokenEditorOpen: (open: boolean) => void;
   setEditingMode: (mode: ThemeMode) => void;
   setPreviewMode: (mode: PreviewViewMode) => void;
+  setPreviewViewport: (viewport: PreviewViewport) => void;
   setActiveScreen: (screen: PreviewScreen) => void;
   setPreviewZoom: (zoom: number) => void;
   stepPreviewZoom: (direction: 1 | -1) => void;
@@ -131,6 +176,7 @@ function clampZoom(zoom: number): number {
 }
 
 const initialTokens = loadInitialTokens();
+const initialSavedThemes = loadSavedThemes();
 
 export const useThemeStore = create<ThemeStoreState>((set, get) => {
   const commit = (next: ThemeTokens) => {
@@ -138,7 +184,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
     persistTokens(next);
     set((state) => ({
       tokens: next,
-      activePresetId: findMatchingPresetId(next),
+      activePresetId: findMatchingPresetId(next, state.savedThemes),
+      batchOrigin: null,
       past: [...state.past.slice(-(MAX_HISTORY - 1)), cloneTokens(current)],
       future: [],
     }));
@@ -151,10 +198,13 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
 
   return {
     tokens: initialTokens,
-    activePresetId: findMatchingPresetId(initialTokens),
+    savedThemes: initialSavedThemes,
+    importBaseline: null,
+    activePresetId: findMatchingPresetId(initialTokens, initialSavedThemes),
     selectedRole: 'primary',
     editingMode: 'light',
     previewMode: 'light',
+    previewViewport: 'desktop',
     activeScreen: 'landing',
     previewZoom: 1,
     previewViewResetTick: 0,
@@ -167,11 +217,42 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
     tokenEditorOpen: false,
     past: [],
     future: [],
+    batchOrigin: null,
+
+    beginTokenBatch: () => {
+      if (!get().batchOrigin) {
+        set({ batchOrigin: cloneTokens(get().tokens) });
+      }
+    },
+
+    endTokenBatch: () => {
+      const origin = get().batchOrigin;
+      if (!origin) return;
+      const current = get().tokens;
+      const changed =
+        !tokensEqual(origin.light, current.light) || !tokensEqual(origin.dark, current.dark);
+      set((state) => ({
+        batchOrigin: null,
+        past: changed
+          ? [...state.past.slice(-(MAX_HISTORY - 1)), origin]
+          : state.past,
+        future: changed ? [] : state.future,
+      }));
+    },
 
     setToken: (mode, role, hex) => {
       const current = get().tokens;
       if (current[mode][role] === hex) return;
-      commit({ ...cloneTokens(current), [mode]: { ...current[mode], [role]: hex } });
+      const next = { ...cloneTokens(current), [mode]: { ...current[mode], [role]: hex } };
+      if (get().batchOrigin) {
+        persistTokens(next);
+        set((state) => ({
+          tokens: next,
+          activePresetId: findMatchingPresetId(next, state.savedThemes),
+        }));
+        return;
+      }
+      commit(next);
     },
 
     replaceModeTokens: (mode, nextModeTokens) => {
@@ -181,9 +262,37 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
     replaceTokens: (next) => commit(cloneTokens(next)),
 
     applyPreset: (presetId) => {
-      const preset = THEME_PRESETS.find((item) => item.id === presetId);
-      if (preset) commit(cloneTokens(preset.tokens));
+      const preset = [...THEME_PRESETS, ...get().savedThemes].find((item) => item.id === presetId);
+      if (preset) {
+        set({ importBaseline: null });
+        commit(cloneTokens(preset.tokens));
+      }
     },
+
+    saveCurrentTheme: (rawName) => {
+      const name = rawName.trim();
+      if (!name) return;
+      const saved: ThemePreset = {
+        id: `custom-${Date.now()}`,
+        name,
+        description: 'Saved locally in your browser.',
+        tokens: cloneTokens(get().tokens),
+      };
+      const nextSaved = [saved, ...get().savedThemes];
+      persistSavedThemes(nextSaved);
+      set({ savedThemes: nextSaved, activePresetId: saved.id });
+    },
+
+    deleteSavedTheme: (id) => {
+      const nextSaved = get().savedThemes.filter((item) => item.id !== id);
+      persistSavedThemes(nextSaved);
+      set((state) => ({
+        savedThemes: nextSaved,
+        activePresetId: findMatchingPresetId(state.tokens, nextSaved),
+      }));
+    },
+
+    setImportBaseline: (importBaseline) => set({ importBaseline }),
 
     selectRole: (selectedRole) => set({ selectedRole }),
 
@@ -199,6 +308,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
         previewMode,
         editingMode: previewMode === 'split' ? state.editingMode : previewMode,
       })),
+
+    setPreviewViewport: (previewViewport) => set({ previewViewport }),
 
     setActiveScreen: (activeScreen) => set({ activeScreen }),
     setPreviewZoom: (zoom) => set({ previewZoom: clampZoom(zoom) }),
@@ -221,7 +332,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
       persistTokens(previous);
       set({
         tokens: previous,
-        activePresetId: findMatchingPresetId(previous),
+        activePresetId: findMatchingPresetId(previous, get().savedThemes),
+        batchOrigin: null,
         past: past.slice(0, -1),
         future: [cloneTokens(tokens), ...future.slice(0, MAX_HISTORY - 1)],
       });
@@ -234,7 +346,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
       persistTokens(next);
       set({
         tokens: next,
-        activePresetId: findMatchingPresetId(next),
+        activePresetId: findMatchingPresetId(next, get().savedThemes),
+        batchOrigin: null,
         past: [...past.slice(-(MAX_HISTORY - 1)), cloneTokens(tokens)],
         future: future.slice(1),
       });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type PointerEvent } from 'react';
-import type { ThemeMode } from '@/shared/theme';
+import type { ThemeMode, ThemeModeTokens } from '@/shared/theme';
 import { BrowserFrame } from './BrowserFrame';
 import { PreviewProvider } from './PreviewProvider';
 import { SiteNav } from './SiteNav';
@@ -43,14 +43,20 @@ function ScreenView() {
 
 export interface PreviewSiteProps {
   mode: ThemeMode;
+  overrideTokens?: ThemeModeTokens;
   onTitleBarPointerDown?: (event: PointerEvent<HTMLDivElement>) => void;
   isDragging?: boolean;
 }
 
 /** One themed mini-website (Light or Dark) inside a movable browser frame. */
-export function PreviewSite({ mode, onTitleBarPointerDown, isDragging }: PreviewSiteProps) {
+export function PreviewSite({
+  mode,
+  overrideTokens,
+  onTitleBarPointerDown,
+  isDragging,
+}: PreviewSiteProps) {
   return (
-    <PreviewProvider mode={mode}>
+    <PreviewProvider mode={mode} overrideTokens={overrideTokens}>
       <BrowserFrame
         mode={mode}
         onTitleBarPointerDown={onTitleBarPointerDown}

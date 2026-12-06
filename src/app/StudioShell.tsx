@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Code2,
   Columns2,
   Contrast,
+  Keyboard,
   Moon,
   Redo2,
   Sun,
@@ -17,6 +18,9 @@ import { ThemeExportModal } from '@/features/theme-export';
 import { PREVIEW_SCREENS, useThemeStore, type PreviewViewMode } from '@/shared/theme';
 import {
   Button,
+  ChromaLogo,
+  Kbd,
+  Popover,
   ToggleGroup,
   Tooltip,
   showToast,
@@ -33,6 +37,19 @@ const PREVIEW_MODE_OPTIONS: readonly ToggleOption<PreviewViewMode>[] = [
   { value: 'split', label: <Columns2 className="h-3.5 w-3.5" />, title: 'Split view (S)' },
 ];
 
+const SHORTCUTS = [
+  { keys: ['1', '–', '4'], label: 'Switch preview screen' },
+  { keys: ['D'], label: 'Toggle Light / Dark preview' },
+  { keys: ['S'], label: 'Toggle Split view' },
+  { keys: ['M'], label: 'Toggle Desktop / Mobile width' },
+  { keys: ['X'], label: 'Toggle X-Ray contrast pins' },
+  { keys: ['C'], label: 'Hold to compare previous theme' },
+  { keys: ['E'], label: 'Open Import / Export modal' },
+  { keys: ['Space'], label: 'Hold + drag to pan canvas' },
+  { keys: ['+', '-', '0'], label: 'Zoom or reset canvas' },
+  { keys: ['⌘Z', '⌘⇧Z'], label: 'Undo / Redo' },
+] as const;
+
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
@@ -47,12 +64,14 @@ const WHEEL_ZOOM_INTERVAL_MS = 120;
 
 export function StudioShell({ onGoHome }: StudioShellProps) {
   const previewMode = useThemeStore((s) => s.previewMode);
+  const previewViewport = useThemeStore((s) => s.previewViewport);
   const editingMode = useThemeStore((s) => s.editingMode);
   const auditOverlay = useThemeStore((s) => s.auditOverlay);
   const canUndo = useThemeStore((s) => s.past.length > 0);
   const canRedo = useThemeStore((s) => s.future.length > 0);
 
   const setPreviewMode = useThemeStore((s) => s.setPreviewMode);
+  const setPreviewViewport = useThemeStore((s) => s.setPreviewViewport);
   const setActiveScreen = useThemeStore((s) => s.setActiveScreen);
   const stepPreviewZoom = useThemeStore((s) => s.stepPreviewZoom);
   const resetPreviewView = useThemeStore((s) => s.resetPreviewView);
@@ -61,7 +80,11 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
   const setExportModalOpen = useThemeStore((s) => s.setExportModalOpen);
   const undo = useThemeStore((s) => s.undo);
   const redo = useThemeStore((s) => s.redo);
+
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const shortcutsRef = useRef<HTMLButtonElement | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
 
   useEffect(() => {
     const shell = shellRef.current;
@@ -121,25 +144,21 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
       if (key === '=' || key === '+') {
         event.preventDefault();
         stepPreviewZoom(1);
-        return;
-      }
-      if (key === '-') {
+      } else if (key === '-') {
         event.preventDefault();
         stepPreviewZoom(-1);
-        return;
-      }
-      if (key === '0') {
+      } else if (key === '0') {
         event.preventDefault();
         resetPreviewView();
-        return;
-      }
-
-      if (key === 'd') {
+      } else if (key === 'd') {
         event.preventDefault();
         setPreviewMode(previewMode === 'dark' ? 'light' : 'dark');
       } else if (key === 's') {
         event.preventDefault();
         setPreviewMode(previewMode === 'split' ? editingMode : 'split');
+      } else if (key === 'm') {
+        event.preventDefault();
+        setPreviewViewport(previewViewport === 'desktop' ? 'mobile' : 'desktop');
       } else if (key === 'x') {
         event.preventDefault();
         toggleAuditOverlay();
@@ -147,6 +166,9 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
       } else if (key === 'e') {
         event.preventDefault();
         setExportModalOpen(true);
+      } else if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
       }
     };
 
@@ -156,9 +178,11 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
     undo,
     redo,
     previewMode,
+    previewViewport,
     editingMode,
     auditOverlay,
     setPreviewMode,
+    setPreviewViewport,
     setActiveScreen,
     stepPreviewZoom,
     resetPreviewView,
@@ -171,24 +195,15 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
       ref={shellRef}
       className="flex h-dvh flex-col overflow-hidden bg-[var(--cp-bg)] text-[var(--cp-text)]"
     >
-      {/* Minimal 56px Top Bar (fixed: only the preview pages scroll or zoom) */}
+      {/* Minimal 56px Top Bar */}
       <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 px-4 backdrop-blur-xs">
-        {/* Wordmark placeholder — custom logo goes here later */}
         <button
           type="button"
           onClick={onGoHome}
           title="Back to overview"
-          className="flex items-center gap-2 rounded-lg px-1 py-0.5 text-left transition-opacity hover:opacity-80 cursor-pointer"
+          className="rounded-lg px-1 py-0.5 text-left transition-opacity hover:opacity-80 cursor-pointer"
         >
-          <span
-            aria-hidden="true"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] text-[11px] font-bold text-[var(--cp-text)]"
-          >
-            ◆
-          </span>
-          <span className="font-display text-sm font-extrabold tracking-tight">
-            ChromaProof
-          </span>
+          <ChromaLogo size="sm" />
         </button>
 
         <div className="flex items-center gap-2">
@@ -235,9 +250,21 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
                 <Contrast className="h-3.5 w-3.5" />
               </Button>
             </Tooltip>
+            <Tooltip label="Shortcuts" shortcut="?">
+              <Button
+                ref={shortcutsRef}
+                variant="ghost"
+                size="icon"
+                onClick={() => setShortcutsOpen((prev) => !prev)}
+                aria-label="Keyboard shortcuts"
+                aria-expanded={shortcutsOpen}
+              >
+                <Keyboard className="h-3.5 w-3.5" />
+              </Button>
+            </Tooltip>
           </div>
 
-          <Tooltip label="Export tokens" shortcut="E" align="end">
+          <Tooltip label="Import or Export CSS & tokens" shortcut="E" align="end">
             <Button variant="primary" size="sm" onClick={() => setExportModalOpen(true)}>
               <Code2 className="h-3.5 w-3.5" />
               Export
@@ -254,6 +281,35 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
           <LivePreviewCanvas />
         </main>
       </div>
+
+      <Popover
+        open={shortcutsOpen}
+        anchorRef={shortcutsRef}
+        onClose={closeShortcuts}
+        placement="bottom-end"
+        offset={8}
+        ariaLabel="Keyboard shortcuts"
+        className="w-72 p-3"
+      >
+        <h3 className="mb-2 font-display text-xs font-bold text-[var(--cp-text)]">
+          Keyboard &amp; Canvas Shortcuts
+        </h3>
+        <ul className="space-y-1.5">
+          {SHORTCUTS.map((item) => (
+            <li
+              key={item.label}
+              className="flex items-center justify-between gap-2 text-[11px]"
+            >
+              <span className="text-[var(--cp-muted)]">{item.label}</span>
+              <span className="flex items-center gap-0.5">
+                {item.keys.map((k) => (
+                  <Kbd key={k}>{k}</Kbd>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Popover>
 
       <AuditDrawer />
       <ThemeExportModal />

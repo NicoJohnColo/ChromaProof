@@ -1,5 +1,15 @@
-export { auditThemeMode, BADGE_TINT_ALPHA } from './audit';
-export type { AuditCheck, CvdCollisionWarning, ModeAuditReport } from './audit';
+export { auditThemeMode, BADGE_TINT_ALPHA, getRoleContrastContext } from './audit';
+export type {
+  AuditCheck,
+  CvdCollisionWarning,
+  ModeAuditReport,
+  RoleContrastContext,
+} from './audit';
+export {
+  deriveDarkFromLight,
+  generateThemeFromBrand,
+  mapExtractedSwatchesToTheme,
+} from './derive';
 export {
   computeModeSmartFixes,
   computeSingleCheckFix,
@@ -20,6 +30,7 @@ export type {
   PreviewScreen,
   PreviewScreenMeta,
   PreviewViewMode,
+  PreviewViewport,
   RoleGroup,
   RoleMeta,
   ThemeMode,

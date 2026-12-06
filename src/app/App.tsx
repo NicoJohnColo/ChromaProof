@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LandingPage } from '@/features/landing';
-import { useThemeStore } from '@/shared/theme';
-import { Toaster } from '@/shared/ui';
+import { generateThemeFromBrand, useThemeStore } from '@/shared/theme';
+import { Toaster, showToast } from '@/shared/ui';
 import { StudioShell } from './StudioShell';
 
 type AppView = 'landing' | 'studio';
@@ -19,7 +19,9 @@ export function App() {
   const [view, setView] = useState<AppView>(resolveViewFromHash);
 
   const studioDark = useThemeStore((s) => s.studioDark);
+  const gamutTarget = useThemeStore((s) => s.gamutTarget);
   const applyPreset = useThemeStore((s) => s.applyPreset);
+  const replaceTokens = useThemeStore((s) => s.replaceTokens);
   const setAuditOverlay = useThemeStore((s) => s.setAuditOverlay);
   const setAuditDrawerOpen = useThemeStore((s) => s.setAuditDrawerOpen);
   const setTokenEditorOpen = useThemeStore((s) => s.setTokenEditorOpen);
@@ -50,6 +52,12 @@ export function App() {
     enterStudio();
   };
 
+  const enterWithBrandHex = (brandHex: string) => {
+    replaceTokens(generateThemeFromBrand(brandHex, gamutTarget));
+    enterStudio();
+    showToast(`Generated theme from ${brandHex}`, 'success');
+  };
+
   const goHome = () => {
     setTokenEditorOpen(false);
     setAuditDrawerOpen(false);
@@ -64,7 +72,11 @@ export function App() {
   return (
     <>
       {view === 'landing' ? (
-        <LandingPage onTryAsGuest={enterStudio} onTryBrokenDemo={enterBrokenDemo} />
+        <LandingPage
+          onTryAsGuest={enterStudio}
+          onTryBrokenDemo={enterBrokenDemo}
+          onTryBrandHex={enterWithBrandHex}
+        />
       ) : (
         <StudioShell onGoHome={goHome} />
       )}

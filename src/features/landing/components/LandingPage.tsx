@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -11,14 +11,17 @@ import {
   Layers,
   Sparkles,
   Terminal,
+  WandSparkles,
 } from 'lucide-react';
+import { isValidHex, normalizeHex } from '@/shared/color';
 import { useThemeStore } from '@/shared/theme';
-import { Badge, Button, showToast } from '@/shared/ui';
+import { Badge, Button, ChromaLogo, showToast } from '@/shared/ui';
 import { SmartFixTeaser } from './SmartFixTeaser';
 
 export interface LandingPageProps {
   onTryAsGuest: () => void;
   onTryBrokenDemo: () => void;
+  onTryBrandHex: (brandHex: string) => void;
 }
 
 const HOW_IT_WORKS_STEPS = [
@@ -58,11 +61,24 @@ const TECH_STACK = [
 const REPO_URL = 'https://github.com/NicoJohnColo/ChromaProof';
 const CLONE_CMD = 'git clone https://github.com/NicoJohnColo/ChromaProof.git';
 
-export function LandingPage({ onTryAsGuest, onTryBrokenDemo }: LandingPageProps) {
+export function LandingPage({
+  onTryAsGuest,
+  onTryBrokenDemo,
+  onTryBrandHex,
+}: LandingPageProps) {
   const studioDark = useThemeStore((s) => s.studioDark);
   const toggleStudioDark = useThemeStore((s) => s.toggleStudioDark);
   const [copiedClone, setCopiedClone] = useState(false);
+  const [brandHexInput, setBrandHexInput] = useState('#4F46E5');
   const copyTimerRef = useRef<number | null>(null);
+
+  const validBrandHex = isValidHex(brandHexInput) ? normalizeHex(brandHexInput) : null;
+
+  const handleBrandSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!validBrandHex) return;
+    onTryBrandHex(validBrandHex);
+  };
 
   useEffect(() => {
     return () => {
@@ -87,17 +103,8 @@ export function LandingPage({ onTryAsGuest, onTryBrokenDemo }: LandingPageProps)
       {/* Minimal Sticky Navigation */}
       <header className="sticky top-0 z-30 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 backdrop-blur-xs">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          {/* Wordmark placeholder — custom logo goes here later */}
-          <a href="#" className="flex items-center gap-2 text-[var(--cp-text)] no-underline">
-            <span
-              aria-hidden="true"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] text-[11px] font-bold"
-            >
-              ◆
-            </span>
-            <span className="font-display text-sm font-extrabold tracking-tight">
-              ChromaProof
-            </span>
+          <a href="#" className="text-[var(--cp-text)] no-underline">
+            <ChromaLogo size="sm" />
           </a>
 
           <nav
@@ -157,6 +164,32 @@ export function LandingPage({ onTryAsGuest, onTryBrokenDemo }: LandingPageProps)
               Try broken theme demo
             </Button>
           </div>
+
+          <form
+            onSubmit={handleBrandSubmit}
+            className="mx-auto mt-4 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[var(--cp-border)] bg-[var(--cp-surface)] p-1.5 shadow-2xs"
+          >
+            <input
+              type="color"
+              aria-label="Choose your brand color"
+              value={validBrandHex ?? '#4F46E5'}
+              onChange={(e) => setBrandHexInput(e.target.value.toUpperCase())}
+              className="h-7 w-8 cursor-pointer rounded border border-[var(--cp-border)] bg-transparent p-0.5"
+            />
+            <input
+              type="text"
+              aria-label="Enter brand HEX"
+              value={brandHexInput}
+              onChange={(e) => setBrandHexInput(e.target.value)}
+              spellCheck={false}
+              placeholder="#4F46E5"
+              className="h-7 w-24 rounded-md bg-[var(--cp-surface-subtle)] px-2 font-mono text-xs text-[var(--cp-text)] focus:outline-none"
+            />
+            <Button type="submit" size="sm" variant="secondary" disabled={!validBrandHex}>
+              <WandSparkles className="h-3.5 w-3.5 text-[var(--cp-primary)]" />
+              Launch with brand HEX
+            </Button>
+          </form>
 
           <p className="mt-3 text-[11px] text-[var(--cp-muted)]">
             No account needed · Drafts save locally in your browser
@@ -299,7 +332,10 @@ export function LandingPage({ onTryAsGuest, onTryBrokenDemo }: LandingPageProps)
       {/* Minimal Footer */}
       <footer className="border-t border-[var(--cp-border)] py-6">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-[var(--cp-muted)] sm:px-6">
-          <span>◆ ChromaProof · Built by Nico John Colo</span>
+          <span className="inline-flex items-center gap-2">
+            <ChromaLogo size="sm" showWordmark={false} />
+            ChromaProof · Built by Nico John Colo
+          </span>
           <div className="flex items-center gap-4">
             <button
               type="button"

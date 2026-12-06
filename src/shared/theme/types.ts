@@ -1,6 +1,7 @@
 export type ThemeMode = 'light' | 'dark';
 export type PreviewViewMode = ThemeMode | 'split';
 export type PreviewScreen = 'landing' | 'dashboard' | 'login' | 'pricing';
+export type PreviewViewport = 'desktop' | 'mobile';
 
 export type ThemeRole =
   | 'bg'

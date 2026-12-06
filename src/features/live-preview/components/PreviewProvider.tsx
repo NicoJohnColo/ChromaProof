@@ -5,6 +5,7 @@ import {
   useThemeStore,
   type AuditCheck,
   type ThemeMode,
+  type ThemeModeTokens,
 } from '@/shared/theme';
 import { showToast } from '@/shared/ui';
 import { PreviewContextProvider, type PreviewContextValue } from '../previewContext';
@@ -12,11 +13,13 @@ import { buildPreviewCssVars } from '../utils/buildPreviewCssVars';
 
 export interface PreviewProviderProps {
   mode: ThemeMode;
+  overrideTokens?: ThemeModeTokens;
   children: ReactNode;
 }
 
-export function PreviewProvider({ mode, children }: PreviewProviderProps) {
-  const tokens = useThemeStore((s) => s.tokens[mode]);
+export function PreviewProvider({ mode, overrideTokens, children }: PreviewProviderProps) {
+  const storeTokens = useThemeStore((s) => s.tokens[mode]);
+  const tokens = overrideTokens ?? storeTokens;
   const cvdMode = useThemeStore((s) => s.cvdMode);
   const auditOverlay = useThemeStore((s) => s.auditOverlay);
   const gamutTarget = useThemeStore((s) => s.gamutTarget);

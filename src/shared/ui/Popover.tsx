@@ -16,6 +16,8 @@ export interface PopoverProps {
   placement?: PopoverPlacement;
   offset?: number;
   ariaLabel?: string;
+  /** CSS selector for elements whose pointerdown switches popover content instead of closing it. */
+  ignoreOutsideSelector?: string;
   className?: string;
   children: ReactNode;
 }
@@ -33,6 +35,7 @@ export function Popover({
   placement = 'bottom-start',
   offset = 8,
   ariaLabel,
+  ignoreOutsideSelector,
   className = '',
   children,
 }: PopoverProps) {
@@ -86,6 +89,9 @@ export function Popover({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (panelRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      if (ignoreOutsideSelector && target instanceof Element && target.closest(ignoreOutsideSelector)) {
+        return;
+      }
       onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -100,7 +106,7 @@ export function Popover({
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, onClose, anchorRef]);
+  }, [open, onClose, anchorRef, ignoreOutsideSelector]);
 
   if (!open) return null;
 

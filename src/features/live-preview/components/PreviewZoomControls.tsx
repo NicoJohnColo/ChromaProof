@@ -1,4 +1,4 @@
-import { LocateFixed, ZoomIn, ZoomOut } from 'lucide-react';
+import { LocateFixed, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { PREVIEW_ZOOM_MAX, PREVIEW_ZOOM_MIN, useThemeStore } from '@/shared/theme';
 import { Tooltip } from '@/shared/ui';
 
@@ -8,10 +8,11 @@ const ICON_BUTTON =
 export interface PreviewZoomControlsProps {
   /** Whether the canvas has been panned or frames moved away from center. */
   isMoved?: boolean;
+  onFit?: () => void;
 }
 
-/** Zooms and recenters the screens on the canvas; the studio chrome never moves. */
-export function PreviewZoomControls({ isMoved = false }: PreviewZoomControlsProps) {
+/** Zooms, fits, and recenters the screens on the canvas; the studio chrome never moves. */
+export function PreviewZoomControls({ isMoved = false, onFit }: PreviewZoomControlsProps) {
   const zoom = useThemeStore((s) => s.previewZoom);
   const resetPreviewView = useThemeStore((s) => s.resetPreviewView);
   const stepPreviewZoom = useThemeStore((s) => s.stepPreviewZoom);
@@ -58,6 +59,19 @@ export function PreviewZoomControls({ isMoved = false }: PreviewZoomControlsProp
       </Tooltip>
 
       <span className="mx-0.5 h-4 w-px bg-[var(--cp-border)]" aria-hidden="true" />
+
+      {onFit && (
+        <Tooltip label="Fit screens to canvas">
+          <button
+            type="button"
+            className={ICON_BUTTON}
+            onClick={onFit}
+            aria-label="Fit screens to canvas"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+          </button>
+        </Tooltip>
+      )}
 
       <Tooltip label="Recenter screens" shortcut="0" align="end">
         <button
