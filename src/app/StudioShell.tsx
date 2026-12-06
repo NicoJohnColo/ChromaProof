@@ -17,12 +17,15 @@ import { ThemeExportModal } from '@/features/theme-export';
 import { useThemeStore, type PreviewViewMode } from '@/shared/theme';
 import {
   Button,
-  Toaster,
   ToggleGroup,
   Tooltip,
   showToast,
   type ToggleOption,
 } from '@/shared/ui';
+
+export interface StudioShellProps {
+  onGoHome?: () => void;
+}
 
 const PREVIEW_MODE_OPTIONS: readonly ToggleOption<PreviewViewMode>[] = [
   { value: 'light', label: <Sun className="h-3.5 w-3.5" />, title: 'Light preview (D)' },
@@ -40,10 +43,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-export function StudioShell() {
+export function StudioShell({ onGoHome }: StudioShellProps) {
   const previewMode = useThemeStore((s) => s.previewMode);
   const editingMode = useThemeStore((s) => s.editingMode);
-  const studioDark = useThemeStore((s) => s.studioDark);
   const auditOverlay = useThemeStore((s) => s.auditOverlay);
   const canUndo = useThemeStore((s) => s.past.length > 0);
   const canRedo = useThemeStore((s) => s.future.length > 0);
@@ -54,10 +56,6 @@ export function StudioShell() {
   const setExportModalOpen = useThemeStore((s) => s.setExportModalOpen);
   const undo = useThemeStore((s) => s.undo);
   const redo = useThemeStore((s) => s.redo);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-studio-theme', studioDark ? 'dark' : 'light');
-  }, [studioDark]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -109,7 +107,12 @@ export function StudioShell() {
       {/* Minimal 56px Top Bar */}
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 px-4 backdrop-blur-xs">
         {/* Wordmark placeholder — custom logo goes here later */}
-        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onGoHome}
+          title="Back to overview"
+          className="flex items-center gap-2 rounded-lg px-1 py-0.5 text-left transition-opacity hover:opacity-80 cursor-pointer"
+        >
           <span
             aria-hidden="true"
             className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-[var(--cp-border)] bg-[var(--cp-surface-subtle)] text-[11px] font-bold text-[var(--cp-text)]"
@@ -119,7 +122,7 @@ export function StudioShell() {
           <span className="font-display text-sm font-extrabold tracking-tight">
             ChromaProof
           </span>
-        </div>
+        </button>
 
         <div className="flex items-center gap-2">
           <ToggleGroup
@@ -189,7 +192,6 @@ export function StudioShell() {
 
       <AuditDrawer />
       <ThemeExportModal />
-      <Toaster />
     </div>
   );
 }

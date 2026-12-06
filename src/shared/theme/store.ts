@@ -112,6 +112,7 @@ export interface ThemeStoreState {
   setCvdMode: (mode: CvdMode) => void;
   setGamutTarget: (target: GamutTarget) => void;
   toggleAuditOverlay: () => void;
+  setAuditOverlay: (open: boolean) => void;
   setExportModalOpen: (open: boolean) => void;
   setAuditDrawerOpen: (open: boolean) => void;
   undo: () => void;
@@ -191,6 +192,7 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
     setCvdMode: (cvdMode) => set({ cvdMode }),
     setGamutTarget: (gamutTarget) => set({ gamutTarget }),
     toggleAuditOverlay: () => set((state) => ({ auditOverlay: !state.auditOverlay })),
+    setAuditOverlay: (auditOverlay) => set({ auditOverlay }),
     setExportModalOpen: (exportModalOpen) => set({ exportModalOpen }),
     setAuditDrawerOpen: (auditDrawerOpen) => set({ auditDrawerOpen }),
 
