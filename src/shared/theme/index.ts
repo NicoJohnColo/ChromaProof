@@ -9,7 +9,13 @@ export {
 export { DEFAULT_PRESET, THEME_PRESETS } from './presets';
 export { encodeThemeShareHash, useThemeStore } from './store';
 export type { ThemeStoreState } from './store';
-export { PREVIEW_SCREENS, THEME_ROLE_META } from './types';
+export {
+  PREVIEW_SCREENS,
+  PREVIEW_ZOOM_MAX,
+  PREVIEW_ZOOM_MIN,
+  PREVIEW_ZOOM_STEP,
+  THEME_ROLE_META,
+} from './types';
 export type {
   PreviewScreen,
   PreviewScreenMeta,

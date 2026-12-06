@@ -67,6 +67,17 @@
   }
 }
 
+/* Click-to-edit affordance inside the mini-website preview (innermost element wins). */
+[data-pick] {
+  cursor: pointer;
+}
+
+[data-pick]:hover:not(:has([data-pick]:hover)) {
+  box-shadow:
+    0 0 0 2px var(--pv-bg),
+    0 0 0 3.5px var(--pv-primary);
+}
+
 .cp-canvas-grid {
   background-image: radial-gradient(var(--cp-grid-dot) 1px, transparent 1px);
   background-size: 16px 16px;

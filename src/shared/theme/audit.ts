@@ -48,6 +48,7 @@ export function auditThemeMode(
   const checks: AuditCheck[] = [
     buildCheck('text-on-bg', 'Text on background', 'text', 'bg', tokens.text, tokens.bg, 4.5, 'text'),
     buildCheck('text-on-surface', 'Text on surface', 'text', 'surface', tokens.text, tokens.surface, 4.5, 'text'),
+    buildCheck('muted-on-bg', 'Muted text on background', 'muted', 'bg', tokens.muted, tokens.bg, 4.5, 'text'),
     buildCheck('muted-on-surface', 'Muted text on surface', 'muted', 'surface', tokens.muted, tokens.surface, 4.5, 'text'),
     buildCheck('onPrimary-on-primary', 'Primary button label', 'onPrimary', 'primary', tokens.onPrimary, tokens.primary, 4.5, 'text'),
     buildCheck('primary-on-surface', 'Primary on surface (UI)', 'primary', 'surface', tokens.primary, tokens.surface, 3.0, 'non-text'),

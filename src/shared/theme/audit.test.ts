@@ -10,6 +10,12 @@ describe('shared/theme audit', () => {
     expect(darkReport.failCount).toBe(0);
   });
 
+  it('audits muted text on both the page background and card surface', () => {
+    const ids = auditThemeMode(DEFAULT_PRESET.tokens.light).checks.map((check) => check.id);
+    expect(ids).toContain('muted-on-bg');
+    expect(ids).toContain('muted-on-surface');
+  });
+
   it('flags intentional low-contrast checks in Pastel Startup preset', () => {
     const broken = THEME_PRESETS.find((p) => p.id === 'pastel-broken');
     expect(broken).toBeDefined();

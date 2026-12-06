@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Code2,
   Columns2,
@@ -14,7 +14,7 @@ import { CvdMenu } from '@/features/cvd-simulator';
 import { ImageExtractTrigger } from '@/features/image-extract';
 import { LivePreviewCanvas } from '@/features/live-preview';
 import { ThemeExportModal } from '@/features/theme-export';
-import { useThemeStore, type PreviewViewMode } from '@/shared/theme';
+import { PREVIEW_SCREENS, useThemeStore, type PreviewViewMode } from '@/shared/theme';
 import {
   Button,
   ToggleGroup,
@@ -43,6 +43,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+const WHEEL_ZOOM_INTERVAL_MS = 120;
+
 export function StudioShell({ onGoHome }: StudioShellProps) {
   const previewMode = useThemeStore((s) => s.previewMode);
   const editingMode = useThemeStore((s) => s.editingMode);
@@ -51,18 +53,55 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
   const canRedo = useThemeStore((s) => s.future.length > 0);
 
   const setPreviewMode = useThemeStore((s) => s.setPreviewMode);
+  const setActiveScreen = useThemeStore((s) => s.setActiveScreen);
+  const stepPreviewZoom = useThemeStore((s) => s.stepPreviewZoom);
+  const resetPreviewView = useThemeStore((s) => s.resetPreviewView);
   const toggleStudioDark = useThemeStore((s) => s.toggleStudioDark);
   const toggleAuditOverlay = useThemeStore((s) => s.toggleAuditOverlay);
   const setExportModalOpen = useThemeStore((s) => s.setExportModalOpen);
   const undo = useThemeStore((s) => s.undo);
   const redo = useThemeStore((s) => s.redo);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+
+    let lastStep = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const now = performance.now();
+      if (now - lastStep < WHEEL_ZOOM_INTERVAL_MS) return;
+      lastStep = now;
+      stepPreviewZoom(event.deltaY < 0 ? 1 : -1);
+    };
+
+    shell.addEventListener('wheel', onWheel, { passive: false });
+    return () => shell.removeEventListener('wheel', onWheel);
+  }, [stepPreviewZoom]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
+      const key = event.key.toLowerCase();
 
       if (event.metaKey || event.ctrlKey) {
-        if (event.key.toLowerCase() === 'z') {
+        if (key === '=' || key === '+') {
+          event.preventDefault();
+          stepPreviewZoom(1);
+          return;
+        }
+        if (key === '-') {
+          event.preventDefault();
+          stepPreviewZoom(-1);
+          return;
+        }
+        if (key === '0') {
+          event.preventDefault();
+          resetPreviewView();
+          return;
+        }
+        if (key === 'z' && !isTypingTarget(event.target)) {
           event.preventDefault();
           if (event.shiftKey) redo();
           else undo();
@@ -70,8 +109,30 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
         return;
       }
 
-      if (event.altKey) return;
-      const key = event.key.toLowerCase();
+      if (isTypingTarget(event.target) || event.altKey) return;
+
+      const screen = PREVIEW_SCREENS.find((item) => item.shortcut === key);
+      if (screen) {
+        event.preventDefault();
+        setActiveScreen(screen.id);
+        return;
+      }
+
+      if (key === '=' || key === '+') {
+        event.preventDefault();
+        stepPreviewZoom(1);
+        return;
+      }
+      if (key === '-') {
+        event.preventDefault();
+        stepPreviewZoom(-1);
+        return;
+      }
+      if (key === '0') {
+        event.preventDefault();
+        resetPreviewView();
+        return;
+      }
 
       if (key === 'd') {
         event.preventDefault();
@@ -98,14 +159,20 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
     editingMode,
     auditOverlay,
     setPreviewMode,
+    setActiveScreen,
+    stepPreviewZoom,
+    resetPreviewView,
     toggleAuditOverlay,
     setExportModalOpen,
   ]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--cp-bg)] text-[var(--cp-text)] lg:h-screen lg:overflow-hidden">
-      {/* Minimal 56px Top Bar */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 px-4 backdrop-blur-xs">
+    <div
+      ref={shellRef}
+      className="flex h-dvh flex-col overflow-hidden bg-[var(--cp-bg)] text-[var(--cp-text)]"
+    >
+      {/* Minimal 56px Top Bar (fixed: only the preview pages scroll or zoom) */}
+      <header className="z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--cp-border)] bg-[var(--cp-surface)]/95 px-4 backdrop-blur-xs">
         {/* Wordmark placeholder — custom logo goes here later */}
         <button
           type="button"
@@ -179,14 +246,12 @@ export function StudioShell({ onGoHome }: StudioShellProps) {
         </div>
       </header>
 
-      {/* 2-Column Studio Body: Slim Token Rail + Artboard Preview Stage */}
+      {/* 2-Column Studio Body: Slim Token Rail + Interactive Canvas Stage */}
       <div className="flex min-h-0 flex-1">
         <TokenRail bottomSlot={<ImageExtractTrigger />} />
 
-        <main className="cp-canvas-grid flex-1 overflow-auto p-4 pb-24 lg:flex lg:flex-col lg:p-8 lg:pb-8">
-          <div className="my-auto w-full">
-            <LivePreviewCanvas />
-          </div>
+        <main className="min-h-0 flex-1 overflow-hidden pb-14 lg:pb-0">
+          <LivePreviewCanvas />
         </main>
       </div>
 

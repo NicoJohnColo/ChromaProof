@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { CvdMode, GamutTarget } from '@/shared/color';
 import { DEFAULT_PRESET, THEME_PRESETS } from './presets';
+import { PREVIEW_ZOOM_MAX, PREVIEW_ZOOM_MIN, PREVIEW_ZOOM_STEP } from './types';
 import type {
   PreviewScreen,
   PreviewViewMode,
@@ -87,6 +88,8 @@ export interface ThemeStoreState {
   editingMode: ThemeMode;
   previewMode: PreviewViewMode;
   activeScreen: PreviewScreen;
+  previewZoom: number;
+  previewViewResetTick: number;
   studioDark: boolean;
   cvdMode: CvdMode;
   gamutTarget: GamutTarget;
@@ -108,6 +111,9 @@ export interface ThemeStoreState {
   setEditingMode: (mode: ThemeMode) => void;
   setPreviewMode: (mode: PreviewViewMode) => void;
   setActiveScreen: (screen: PreviewScreen) => void;
+  setPreviewZoom: (zoom: number) => void;
+  stepPreviewZoom: (direction: 1 | -1) => void;
+  resetPreviewView: () => void;
   toggleStudioDark: () => void;
   setCvdMode: (mode: CvdMode) => void;
   setGamutTarget: (target: GamutTarget) => void;
@@ -117,6 +123,11 @@ export interface ThemeStoreState {
   setAuditDrawerOpen: (open: boolean) => void;
   undo: () => void;
   redo: () => void;
+}
+
+function clampZoom(zoom: number): number {
+  const clamped = Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, zoom));
+  return Math.round(clamped * 100) / 100;
 }
 
 const initialTokens = loadInitialTokens();
@@ -145,6 +156,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
     editingMode: 'light',
     previewMode: 'light',
     activeScreen: 'landing',
+    previewZoom: 1,
+    previewViewResetTick: 0,
     studioDark: false,
     cvdMode: 'none',
     gamutTarget: 'srgb',
@@ -188,6 +201,11 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => {
       })),
 
     setActiveScreen: (activeScreen) => set({ activeScreen }),
+    setPreviewZoom: (zoom) => set({ previewZoom: clampZoom(zoom) }),
+    stepPreviewZoom: (direction) =>
+      set((state) => ({ previewZoom: clampZoom(state.previewZoom + direction * PREVIEW_ZOOM_STEP) })),
+    resetPreviewView: () =>
+      set((state) => ({ previewZoom: 1, previewViewResetTick: state.previewViewResetTick + 1 })),
     toggleStudioDark: () => set((state) => ({ studioDark: !state.studioDark })),
     setCvdMode: (cvdMode) => set({ cvdMode }),
     setGamutTarget: (gamutTarget) => set({ gamutTarget }),

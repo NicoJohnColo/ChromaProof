@@ -63,3 +63,8 @@ export const PREVIEW_SCREENS: readonly PreviewScreenMeta[] = [
   { id: 'login', label: 'Login', path: '/login', shortcut: '3' },
   { id: 'pricing', label: 'Pricing', path: '/pricing', shortcut: '4' },
 ];
+
+/** Preview zoom bounds: placed screens scale on the canvas (40%–160%). */
+export const PREVIEW_ZOOM_MIN = 0.4;
+export const PREVIEW_ZOOM_MAX = 1.6;
+export const PREVIEW_ZOOM_STEP = 0.1;
